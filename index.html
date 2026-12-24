@@ -122,10 +122,19 @@ const $ = (id) => document.getElementById(id);
 const src = (it) => `img/${ITEMS[it][1]}.webp`;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-// Rien n'est enregistré : recharger la page remet le jeu à zéro.
 const order = ITEMS.map((_, i) => i);
 for (let i = N - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
 let picked = -1, busy = false, at = N + 1;
+
+// Le cadeau tiré est enregistré sur l'appareil dès le lancement : un seul tirage,
+// même après rechargement. Ouvrir la page avec ?rejouer efface ce tirage.
+const KEY = 'santa-tirage-v3';
+let saved = -1;
+try {
+  if (/[?&]rejouer\b/.test(location.search)) { localStorage.removeItem(KEY); history.replaceState(null, '', location.pathname); }
+  const v = JSON.parse(localStorage.getItem(KEY));
+  if (Number.isInteger(v) && v >= 0 && v < N) saved = v;
+} catch (e) {}
 
 const box = (i) => {
   const [b, r] = PAPER[(i * 2) % 5];
@@ -147,19 +156,20 @@ const show = (party) => {
   if (party) { void w.offsetWidth; w.classList.add('boom'); }
   if (!w.open) w.showModal();
 };
-const reveal = (party) => {
+const reveal = (party, quiet) => {
   busy = false;
   $('status').textContent = 'Votre cadeau';
   $('name').textContent = ITEMS[order[picked]][0];
   $('name').hidden = false;
   $('frame').disabled = false;
   $('strip').children[at].innerHTML = `<img src="${src(order[picked])}" alt="">`;
-  show(party);
+  if (!quiet) show(party);
 };
 const draw = () => {
   if (busy || picked >= 0) return;
   picked = Math.floor(Math.random() * N);
   const k = N * (REPS - 2) + picked;
+  try { localStorage.setItem(KEY, JSON.stringify(order[picked])); } catch (e) {}
   $('draw').hidden = true;
   if (calm.matches) { place(k, 0); return reveal(false); }
   busy = true;
@@ -185,7 +195,12 @@ $('flakes').innerHTML = Array.from({ length: 46 }, (_, i) => `<circle cx="${(i *
 $('strip').innerHTML = Array.from({ length: REPS }, () => order.map(() => '<li></li>').join('')).join('');
 [...$('strip').children].forEach((li, k) => { li.innerHTML = box(k); });
 ITEMS.forEach((_, it) => { new Image().src = src(it); });
-place(at, 0);
+if (saved >= 0) {
+  picked = order.indexOf(saved);
+  $('draw').hidden = true;
+  place(N * (REPS - 2) + picked, 0);
+  reveal(false, true);
+} else place(at, 0);
 addEventListener('resize', () => { if (!busy) place(at, 0); });
 }
 </script>
