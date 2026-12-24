@@ -26,11 +26,11 @@ h1{margin:0;max-width:11em;font:800 clamp(36px,5vw,60px)/1.05 Grandstander,Nunit
 main{max-width:1200px;margin:0 auto;padding:8px 20px 40px}
 .bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px;min-height:48px;margin-bottom:12px}
 .bar p{margin:0;font-weight:800;font-size:19px}
-.ghost{min-height:44px;padding:0 18px;border:2px solid #12342a;border-radius:12px;background:#fff;font-weight:800;font-size:16px}
 #grid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 12px;list-style:none;margin:0;padding:0}
 #grid li{width:max(100px,12.8%)}
-.gift{display:block;width:100%;height:148px;padding:0;border:0;border-radius:16px;background:none;transition:transform .12s,background .12s}
+.gift{width:100%;height:148px;border-radius:16px;transition:transform .12s,background .12s}
 .gift svg{display:block;width:100%;height:100%}
+.gift.off{opacity:.35}
 .gift.hot{background:#ffe9a6;transform:translateY(-10px) scale(1.08)}
 .seen{width:100%;height:148px;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;text-align:center}
 .seen img{max-width:100%;height:98px;object-fit:contain}
@@ -43,7 +43,6 @@ dialog img{display:block;width:100%;height:clamp(220px,46vh,400px);object-fit:co
 dialog h2{margin:18px 0 22px;font:800 clamp(30px,5vw,42px)/1.05 Grandstander,Nunito,sans-serif;color:#c01f2b}
 .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
 .actions .main-btn{min-height:54px;margin:0;padding:6px 26px;font-size:19px;border-radius:14px;box-shadow:0 4px 0 #b98500}
-.actions .ghost{min-height:54px;padding:6px 26px;border-radius:14px;font-size:17px}
 [hidden]{display:none!important}
 @keyframes pop{from{transform:scale(.6) rotate(-5deg)}60%{transform:scale(1.05) rotate(1deg)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -75,24 +74,22 @@ dialog h2{margin:18px 0 22px;font:800 clamp(30px,5vw,42px)/1.05 Grandstander,Nun
 <svg class="snow" aria-hidden="true" viewBox="0 0 1280 60" preserveAspectRatio="none"><path d="M0 32 Q220 -10 520 22 T1280 0 V60 H0Z" fill="#fff"/></svg>
 <div class="intro">
 <h1>Le grand tirage de Noël</h1>
-<p>Quatorze paquets, quatorze surprises. Laissez faire le hasard ou choisissez le vôtre.</p>
+<p>Quatorze paquets, un seul pour vous. Laissez le hasard choisir.</p>
 <button type="button" class="main-btn" id="draw">Tirer au sort</button>
 </div>
 </header>
 <main>
 <div class="bar">
-<p id="status" aria-live="polite">14 paquets à ouvrir</p>
-<button type="button" class="ghost" id="reset" hidden>Tout remballer</button>
+<p id="status" aria-live="polite">Lancez le tirage au sort</p>
 </div>
 <ul id="grid"></ul>
 </main>
 <dialog id="win" aria-labelledby="lot">
-<p>Le hasard a choisi</p>
+<p>Votre cadeau</p>
 <img id="lot-img" src="" alt="">
 <h2 id="lot"></h2>
 <div class="actions">
-<button type="button" class="main-btn" id="again">Tirer un autre paquet</button>
-<button type="button" class="ghost" id="close">Voir les paquets</button>
+<button type="button" class="main-btn" id="close">Fermer</button>
 </div>
 </dialog>
 <script>
@@ -104,7 +101,7 @@ const ITEMS = [
   ['Fleurs jaunes', 'fleur-jaune'], ['Fleurs roses', 'fleur-rose'], ['Pois de senteur', 'pois-senteur'],
   ['Bouquet de pivoines', 'pivoines'], ['Orchidée violette', 'orchidee']];
 const PAPER = [['#d92b38', '#ffc933'], ['#2c6fbb', '#dcecff'], ['#ffc933', '#d92b38'], ['#1f8a5b', '#f9b7cc'], ['#f07ba3', '#a81a26']];
-const KEY = 'santa-tirage-v1';
+const KEY = 'santa-tirage-v2';
 const N = ITEMS.length;
 const $ = (id) => document.getElementById(id);
 const src = (it) => `img/${ITEMS[it][1]}.webp`;
@@ -117,16 +114,16 @@ const shuffle = () => {
 };
 const load = () => {
   try {
+    if (/[?&]rejouer\b/.test(location.search)) { localStorage.removeItem(KEY); history.replaceState(null, '', location.pathname); }
     const s = JSON.parse(localStorage.getItem(KEY));
-    const ok = (a, max) => Array.isArray(a) && a.length <= max && new Set(a).size === a.length && a.every((v) => Number.isInteger(v) && v >= 0 && v < N);
-    if (ok(s.order, N) && s.order.length === N && ok(s.opened, N)) return { order: s.order, opened: s.opened };
+    const ok = (v) => Number.isInteger(v) && v >= 0 && v < N;
+    if (Array.isArray(s.order) && s.order.length === N && new Set(s.order).size === N && s.order.every(ok) && (s.picked === -1 || ok(s.picked))) return { order: s.order, picked: s.picked };
   } catch (e) {}
-  return { order: shuffle(), opened: [] };
+  return { order: shuffle(), picked: -1 };
 };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ order: state.order, opened: state.opened })); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
 let state = load(), hot = -1, busy = false, timer = 0;
-const left = () => state.order.map((_, i) => i).filter((i) => !state.opened.includes(i));
 
 const box = (i) => {
   const [b, r] = PAPER[(i * 2 + (i > 6 ? 1 : 0)) % 5];
@@ -134,64 +131,50 @@ const box = (i) => {
 };
 
 const render = () => {
-  const n = state.opened.length, rest = N - n;
-  $('grid').innerHTML = state.order.map((it, i) => state.opened.includes(i)
+  const done = state.picked >= 0;
+  $('grid').innerHTML = state.order.map((it, i) => i === state.picked
     ? `<li><button type="button" class="seen" data-show="${i}"><img src="${src(it)}" alt=""><span>${ITEMS[it][0]}</span></button></li>`
-    : `<li><button type="button" class="gift${i === hot ? ' hot' : ''}" data-open="${i}" aria-label="Ouvrir le paquet ${i + 1}">${box(i)}</button></li>`).join('');
-  $('status').textContent = busy ? 'Le hasard hésite…' : !n ? '14 paquets à ouvrir' : rest ? `${n} ${n > 1 ? 'ouverts' : 'ouvert'}, encore ${rest} à découvrir` : 'Tous les paquets sont ouverts';
-  $('draw').textContent = busy ? 'Le hasard hésite…' : rest ? 'Tirer au sort' : 'Recommencer';
+    : `<li><div class="gift${i === hot ? ' hot' : ''}${done ? ' off' : ''}" data-i="${i}">${box(i)}</div></li>`).join('');
+  $('status').textContent = busy ? 'Le hasard hésite…' : done ? 'Votre paquet est ouvert' : 'Lancez le tirage au sort';
+  $('draw').textContent = busy ? 'Le hasard hésite…' : 'Tirer au sort';
   $('draw').disabled = busy;
-  $('reset').hidden = !n || busy;
+  $('draw').hidden = done;
 };
 const light = (i) => {
   hot = i;
-  document.querySelectorAll('.gift').forEach((b) => b.classList.toggle('hot', +b.dataset.open === i));
+  document.querySelectorAll('.gift').forEach((b) => b.classList.toggle('hot', +b.dataset.i === i));
 };
-const show = (i) => {
-  const it = state.order[i];
+const show = () => {
+  const it = state.order[state.picked];
   $('lot-img').src = src(it); $('lot-img').alt = ITEMS[it][0];
   $('lot').textContent = ITEMS[it][0];
-  $('again').hidden = !left().length;
   if (!$('win').open) $('win').showModal();
 };
 const open = (i) => {
-  if (!state.opened.includes(i)) state.opened.push(i);
-  busy = false; hot = -1; save(); render(); show(i);
+  if (state.picked < 0) { state.picked = i; save(); }
+  busy = false; hot = -1; render(); show();
 };
 const draw = () => {
-  if (busy) return;
-  const pool = left();
-  if (!pool.length) return reset();
-  if ($('win').open) $('win').close();
-  const target = pool[Math.floor(Math.random() * pool.length)];
-  if (pool.length === 1 || calm.matches) return open(target);
+  if (busy || state.picked >= 0) return;
+  const target = Math.floor(Math.random() * N);
+  if (calm.matches) return open(target);
   busy = true; render();
   $('grid').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   let n = 0, last = -1;
   const hop = () => {
     if (n++ === 16) { light(target); timer = setTimeout(() => open(target), 650); return; }
-    const others = pool.filter((i) => i !== last);
-    last = others[Math.floor(Math.random() * others.length)];
+    do { last = Math.floor(Math.random() * N); } while (last === hot);
     light(last);
     timer = setTimeout(hop, 60 + n * n * 0.9);
   };
   hop();
 };
-const reset = () => {
-  clearTimeout(timer);
-  state = { order: shuffle(), opened: [] }; busy = false; hot = -1;
-  save(); render();
-};
 
 $('draw').onclick = draw;
-$('again').onclick = draw;
-$('reset').onclick = reset;
 $('close').onclick = () => $('win').close();
 $('win').onclick = (e) => { if (e.target === $('win')) $('win').close(); };
 $('grid').onclick = (e) => {
-  const b = e.target.closest('button');
-  if (!b || busy) return;
-  if (b.dataset.open) open(+b.dataset.open); else show(+b.dataset.show);
+  if (e.target.closest('.seen')) show();
 };
 $('flakes').innerHTML = Array.from({ length: 46 }, (_, i) => `<circle cx="${(i * 397 + 60) % 1280}" cy="${(i * 131 + 24) % 320}" r="${1.6 + (i % 3)}"/>`).join('');
 ITEMS.forEach((_, it) => { new Image().src = src(it); });
