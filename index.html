@@ -56,17 +56,21 @@ dialog .main-btn{min-height:54px;margin:0;padding:6px 26px;font-size:19px;border
 .boom #stage img{animation:burst .6s cubic-bezier(.2,1.6,.4,1)}
 .boom #confetti i{animation:fall 1.7s ease-out forwards}
 .boom h2{animation:burst .5s .15s backwards}
+#snowfall{position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none}
+#snowfall i{position:absolute;top:-12px;border-radius:50%;background:#dbe9f0;animation:snowfall linear infinite;will-change:transform}
 [hidden]{display:none!important}
 @keyframes shake{0%{transform:none}8%{transform:rotate(-2deg)}16%{transform:rotate(2deg)}24%{transform:rotate(-3deg)}32%{transform:rotate(3deg)}40%{transform:rotate(-5deg) scale(1.03)}48%{transform:rotate(5deg) scale(1.03)}56%{transform:rotate(-7deg) scale(1.06)}64%{transform:rotate(7deg) scale(1.06)}72%{transform:rotate(-10deg) scale(1.1)}80%{transform:rotate(10deg) scale(1.1)}86%{transform:rotate(-13deg) scale(1.14)}92%{transform:rotate(13deg) scale(1.18);opacity:1}100%{transform:scale(1.35);opacity:.2}}
 @keyframes blink{to{opacity:.45}}
+@keyframes snowfall{to{transform:translate(var(--dx),calc(100vh + 24px))}}
 @keyframes pulse{to{border-color:#d92b38}}
 @keyframes burst{from{transform:scale(.2);opacity:0}}
 @keyframes fall{0%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--dx),420px) rotate(var(--rot))}}
 @keyframes pop{from{transform:scale(.6) rotate(-5deg)}60%{transform:scale(1.05) rotate(1deg)}to{transform:none}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#snowfall{display:none}}
 </style>
 </head>
 <body>
+<div id="snowfall" aria-hidden="true"></div>
 <header>
 <svg class="scene" aria-hidden="true" viewBox="0 0 1280 400" preserveAspectRatio="xMaxYMax meet">
 <defs><g id="tree">
@@ -191,6 +195,7 @@ $('close').onclick = () => $('win').close();
 $('win').onclick = (e) => { if (e.target === $('win') && !busy) $('win').close(); };
 $('win').addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
 $('confetti').innerHTML = Array.from({ length: 34 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;background:${['#d92b38', '#ffc933', '#2c6fbb', '#1f8a5b', '#f07ba3'][i % 5]};--dx:${(i * 53) % 120 - 60}px;--rot:${360 + (i * 97) % 540}deg;animation-delay:${(i % 9) * 0.06}s"></i>`).join('');
+$('snowfall').innerHTML = Array.from({ length: 40 }, (_, i) => { const d = 3 + (i % 4) * 2, t = 7 + (i * 7) % 9; return `<i style="left:${(i * 61 + 7) % 100}%;width:${d}px;height:${d}px;opacity:${0.55 + (i % 3) * 0.2};--dx:${(i * 37) % 90 - 45}px;animation-duration:${t}s;animation-delay:${-((i * 13) % (t * 10)) / 10}s"></i>`; }).join('');
 $('flakes').innerHTML = Array.from({ length: 46 }, (_, i) => `<circle cx="${(i * 397 + 60) % 1280}" cy="${(i * 131 + 24) % 320}" r="${1.6 + (i % 3)}"/>`).join('');
 $('strip').innerHTML = Array.from({ length: REPS }, () => order.map(() => '<li></li>').join('')).join('');
 [...$('strip').children].forEach((li, k) => { li.innerHTML = box(k); });
