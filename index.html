@@ -34,7 +34,7 @@ main{max-width:1200px;margin:0 auto;padding:4px 0 32px;text-align:center}
 #frame:disabled{cursor:default}
 #frame.won{animation:pulse .45s ease-in-out 4 alternate}
 main .main-btn{margin-top:22px}
-#name{margin:18px 20px 0;font:800 30px/1.1 Grandstander,Nunito,sans-serif;color:#c01f2b}
+#name{margin:16px 20px -6px;font:800 30px/1.1 Grandstander,Nunito,sans-serif;color:#c01f2b}
 dialog{width:calc(100% - 32px);max-width:640px;max-height:calc(100% - 32px);padding:24px clamp(18px,5vw,44px) 28px;border:0;border-radius:28px;background:#fff;color:#12342a;text-align:center}
 dialog:focus{outline:none}
 dialog::backdrop{background:rgba(6,38,28,.82)}
@@ -103,8 +103,8 @@ dialog .main-btn{min-height:54px;margin:0;padding:6px 26px;font-size:19px;border
 <p id="status" aria-live="polite">Lancez la roulette</p>
 <i class="pointer" aria-hidden="true"></i>
 <div id="reel"><ul id="strip" aria-hidden="true"></ul><button type="button" id="frame" disabled aria-label="Revoir mon cadeau"></button></div>
-<button type="button" class="main-btn" id="draw">Lancer la roulette</button>
 <p id="name" hidden></p>
+<button type="button" class="main-btn" id="draw">Lancer la roulette</button>
 </main>
 <dialog id="win" aria-labelledby="lot">
 <p id="win-top">Votre cadeau</p>
@@ -127,11 +127,12 @@ const src = (it) => `img/${ITEMS[it][1]}.webp`;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const order = ITEMS.map((_, i) => i);
-for (let i = N - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-// Rien n'est enregistré : recharger la page permet de relancer la roulette.
+const shuffle = () => { for (let i = N - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } };
+shuffle();
+// Rien n'est enregistré : la roulette peut être relancée autant de fois que voulu.
 let picked = -1, busy = false, at = N + 1;
 const box = (i) => {
-  const [b, r] = PAPER[(i * 2) % 5];
+  const [b, r] = PAPER[((i % N) * 2) % 5];
   return `<svg aria-hidden="true" viewBox="0 0 120 130"><ellipse cx="62" cy="120" rx="50" ry="6" fill="#cfe0e6"/><rect x="16" y="56" width="88" height="63" rx="4" fill="${b}"/><path d="M76 56H100a4 4 0 0 1 4 4V115a4 4 0 0 1-4 4H76Z" fill="#12342a" opacity=".16"/><rect x="51" y="56" width="18" height="63" fill="${r}"/><rect x="16" y="56" width="88" height="6" fill="#12342a" opacity=".2"/><rect x="10" y="38" width="100" height="20" rx="4" fill="${b}"/><rect x="10" y="38" width="100" height="5" rx="2.5" fill="#fff" opacity=".35"/><rect x="50" y="38" width="20" height="20" fill="${r}"/><path d="M60 37C40 38 22 30 28 17C35 5 55 18 60 37C65 18 85 5 92 17C98 30 80 38 60 37Z" fill="${r}"/><path d="M57 34C46 34 34 29 37 22C41 16 52 24 57 34M63 34C74 34 86 29 83 22C79 16 68 24 63 34" fill="#12342a" opacity=".25"/><rect x="53" y="29" width="14" height="12" rx="4" fill="${r}"/><rect x="53" y="29" width="14" height="12" rx="4" fill="#12342a" opacity=".14"/></svg>`;
 };
 
@@ -156,11 +157,23 @@ const reveal = (party) => {
   $('name').textContent = ITEMS[order[picked]][0];
   $('name').hidden = false;
   $('frame').disabled = false;
+  $('draw').textContent = 'Relancer la roulette';
+  $('draw').hidden = false;
   $('strip').children[at].innerHTML = `<img src="${src(order[picked])}" alt="">`;
   show(party);
 };
 const draw = () => {
-  if (busy || picked >= 0) return;
+  if (busy) return;
+  if (picked >= 0) {
+    // Nouveau tour : on referme le paquet ouvert et on remélange les cadeaux.
+    $('strip').children[at].innerHTML = box(at);
+    $('name').hidden = true;
+    $('frame').disabled = true;
+    $('frame').classList.remove('won');
+    place(N + (at % N), 0);
+    void $('strip').offsetWidth;
+    shuffle();
+  }
   picked = Math.floor(Math.random() * N);
   const k = N * (REPS - 2) + picked;
   $('draw').hidden = true;
@@ -172,6 +185,7 @@ const draw = () => {
   setTimeout(() => {
     $('bigbox').innerHTML = box(k);
     $('win-top').textContent = 'Et votre cadeau est…';
+    $('win').classList.remove('boom');
     $('win').classList.add('wait');
     $('win').showModal();
   }, 8200);
@@ -179,7 +193,7 @@ const draw = () => {
 };
 
 $('draw').onclick = draw;
-$('frame').onclick = () => { if (picked >= 0 && !busy) show(false); };
+$('frame').onclick = () => { if (!$('frame').disabled && !busy) show(false); };
 $('close').onclick = () => $('win').close();
 $('win').onclick = (e) => { if (e.target === $('win') && !busy) $('win').close(); };
 $('win').addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
